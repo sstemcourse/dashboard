@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>10 組即時監控牆 — 暖灰微磨砂浮雕看板</title>
+  <style>
+    /* ========================================================================
+       暖灰微磨砂浮雕 (Soft Tactile Neumorphism) 設計風格：
+       - 溫潤暖灰底色 (#E5E3DE) + 細微紙感顆粒噪點
+       - 柔和雙向浮雕陰影 (左上微亮邊 + 右下環境投影) 與 1px 柔和邊框
+       - 卡片上下分佈：上方最新鏡頭畫面，下方橫向並列標題 + 細分隔線 + 數值
+       ======================================================================== */
+    :root {
+      --clay-bg: #e5e3de;
+      --clay-surface: #eceae5;
+      --clay-elevated: #f3f1ec;
+      --clay-inset: #dcd9d2;
+      --clay-border: rgba(255, 255, 255, 0.72);
+      --clay-hairline: rgba(46, 52, 49, 0.14);
+
+      /* 浮雕陰影層級 */
+      --shadow-card:
+        7px 7px 16px rgba(36, 40, 38, 0.12),
+        -6px -6px 14px rgba(255, 255, 255, 0.78);
+      --shadow-card-hover:
+        9px 9px 20px rgba(36, 40, 38, 0.15),
+        -7px -7px 16px rgba(255, 255, 255, 0.85);
+      --shadow-btn:
+        4px 4px 10px rgba(36, 40, 38, 0.13),
+        -4px -4px 9px rgba(255, 255, 255, 0.8);
+      --shadow-inset:
+        inset 3px 3px 7px rgba(36, 40, 38, 0.11),
+        inset -3px -3px 7px rgba(255, 255, 255, 0.72);
+
+      /* 文字與狀態色 */
+      --text-primary: #242926;
+      --text-secondary: #535c57;
+      --text-muted: #78827c;
+      --status-ok: #3d8b68;
+      --status-err: #c24b3e;
+      --accent-blue: #2f7ae5;
+
+      /* 骨架屏 Shimmer */
+      --skel-base: rgba(46, 52, 49, 0.08);
+      --skel-shimmer: rgba(255, 255, 255, 0.65);
+
+      /* 流體自適應尺寸 */
+      --radius-card: clamp(12px, 1vw, 18px);
+      --radius-sm: clamp(7px, 0.6vw, 11px);
+      --gap-main: clamp(8px, 0.78vw, 14px);
+      --pad-card: clamp(7px, 0.62vw, 11px);
+      --fs-title: clamp(0.88rem, 1.08vw, 1.12rem);
+      --fs-meta: clamp(0.68rem, 0.78vw, 0.82rem);
+      --fs-cam-title: clamp(0.76rem, 0.92vw, 0.96rem);
+      --fs-cam-sub: clamp(0.60rem, 0.7vw, 0.74rem);
+      --fs-data-title: clamp(0.62rem, 0.74vw, 0.78rem);
+      --fs-data-detail: clamp(0.74rem, 0.9vw, 0.98rem);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      background-color: var(--clay-bg);
+      color: var(--text-primary);
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      padding: var(--gap-main);
+      gap: var(--gap-main);
+      min-height: 100dvh;
+      position: relative;
+    }
+
+    /* 微細紙面與磨砂顆粒噪點質感 */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.34;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23p)' opacity='0.14'/%3E%3C/svg%3E");
+    }
+
+    body > * { position: relative; z-index: 1; }
+
+    /* 電腦橫版鎖定單頁一屏顯示 10 組卡片 */
+    @media (orientation: landscape) and (min-width: 900px) {
+      body {
+        height: 100dvh;
+        overflow: hidden;
+      }
+    }
+
+    .tabular-num {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ========================================================================
+       骨架屏（Skeleton Screen）加載動畫
+       ======================================================================== */
+    @keyframes softShimmer {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+
+    .skeleton-box {
+      position: relative;
+      overflow: hidden;
+      background: var(--skel-base);
+      border-radius: var(--radius-sm);
+    }
+
+    .skeleton-box::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent 0%, var(--skel-shimmer) 50%, transparent 100%);
+      animation: softShimmer 1.6s ease-in-out infinite;
+    }
+
+    .skel-top-img {
+      width: 100%;
+      height: 100%;
+      min-height: 54px;
+    }
+
+    .skel-bottom-strip {
+      height: clamp(34px, 4.2vh, 48px);
+      width: 100%;
+    }
+
+    /* ========================================================================
+       頂部浮雕狀態列（僅保留標題、狀態與控制臺按鈕）
+       ======================================================================== */
+    .topbar {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: clamp(6px, 0.6vh, 10px) clamp(14px, 1.3vw, 20px);
+      background: var(--clay-elevated);
+      border: 1px solid var(--clay-border);
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-card);
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .topbar-title {
+      font-size: var(--fs-title);
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .status-strip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: var(--fs-meta);
+      color: var(--text-secondary);
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--status-ok);
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.75);
+      flex-shrink: 0;
+    }
+
+    .status-dot.syncing {
+      background: var(--accent-blue);
+      animation: gentlePulse 1.1s ease-in-out infinite;
+    }
+
+    @keyframes gentlePulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+
+    .console-entry-btn {
+      flex-shrink: 0;
+      padding: clamp(5px, 0.52vh, 8px) clamp(13px, 1.1vw, 17px);
+      border-radius: 999px;
+      border: 1px solid var(--clay-border);
+      background: var(--clay-elevated);
+      color: var(--text-primary);
+      font-size: var(--fs-meta);
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: var(--shadow-btn);
+      transition: transform 0.14s, box-shadow 0.14s;
+    }
+
+    .console-entry-btn:hover {
+      box-shadow: var(--shadow-card-hover);
+    }
+
+    .console-entry-btn:active {
+      box-shadow: var(--shadow-inset);
+      transform: scale(0.98);
+    }
+
+    /* ========================================================================
+       10 組卡片網格：橫版 5 欄 x 2 列自適應單頁
+       ======================================================================== */
+    .wall-grid {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-rows: repeat(2, minmax(0, 1fr));
+      gap: var(--gap-main);
+    }
+
+    @media (max-width: 1024px) {
+      .wall-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: auto;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .wall-grid {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto;
+      }
+      .status-strip { display: none; }
+    }
+
+    /* 單組卡片：暖灰浮雕卡片，上下分佈（上方最新鏡頭畫面 / 下方並列數據） */
+    .tactile-card {
+      background: var(--clay-surface);
+      border: 1px solid var(--clay-border);
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-card);
+      padding: var(--pad-card);
+      display: flex;
+      flex-direction: column;
+      gap: clamp(5px, 0.5vh, 8px);
+      min-height: 0;
+      overflow: hidden;
+      transition: box-shadow 0.2s, border-color 0.2s;
+    }
+
+    .tactile-card:hover {
+      box-shadow: var(--shadow-card-hover);
+      border-color: rgba(255, 255, 255, 0.92);
+    }
+
+    /* 上半部：最新鏡頭畫面 */
+    .card-cam-top {
+      flex: 1 1 62%;
+      min-height: 58px;
+      position: relative;
+      background: var(--clay-inset);
+      border: 1px solid var(--clay-border);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-inset);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .card-cam-top img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .cam-scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(28, 32, 30, 0.04) 44%, rgba(24, 28, 26, 0.76) 100%);
+      pointer-events: none;
+    }
+
+    .cam-caption-bar {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 2;
+      padding: 4px clamp(7px, 0.6vw, 10px);
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .cam-group-name {
+      font-size: var(--fs-cam-title);
+      font-weight: 700;
+      color: #f7f6f2;
+      text-shadow: 0 1px 5px rgba(0, 0, 0, 0.55);
+    }
+
+    .cam-meta-time {
+      font-size: var(--fs-cam-sub);
+      color: #e4e7e5;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      white-space: nowrap;
+      text-shadow: 0 1px 5px rgba(0, 0, 0, 0.55);
+    }
+
+    .cam-fallback {
+      color: var(--text-muted);
+      font-size: var(--fs-data-title);
+      text-align: center;
+      padding: 6px;
+    }
+
+    /* 下半部：橫向並列標題列 + 細分隔線 + 數值行 */
+    .card-data-bottom {
+      flex: 0 1 auto;
+      min-height: 0;
+      background: var(--clay-elevated);
+      border: 1px solid var(--clay-border);
+      border-radius: var(--radius-sm);
+      box-shadow: 3px 3px 8px rgba(36, 40, 38, 0.08), -3px -3px 8px rgba(255, 255, 255, 0.72);
+      padding: clamp(5px, 0.55vh, 9px) clamp(7px, 0.65vw, 11px);
+      overflow-x: auto;
+      overflow-y: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .table-like-metrics {
+      display: flex;
+      align-items: stretch;
+      justify-content: space-between;
+      gap: clamp(6px, 0.6vw, 12px);
+      width: 100%;
+    }
+
+    .metric-col {
+      flex: 1 1 0;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+
+    /* 第一行：數據標題 */
+    .metric-title {
+      width: 100%;
+      font-size: var(--fs-data-title);
+      font-weight: 600;
+      color: var(--text-secondary);
+      padding-bottom: clamp(3px, 0.4vh, 6px);
+      border-bottom: 1px solid var(--clay-hairline);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.2;
+    }
+
+    /* 第二行：數據詳情 */
+    .metric-detail {
+      width: 100%;
+      font-size: var(--fs-data-detail);
+      font-weight: 700;
+      color: var(--text-primary);
+      padding-top: clamp(3px, 0.4vh, 6px);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.25;
+    }
+
+    .data-status-note {
+      font-size: var(--fs-data-title);
+      color: var(--text-muted);
+      line-height: 1.3;
+      text-align: center;
+    }
+
+    .data-status-note.err {
+      color: var(--status-err);
+    }
+
+    /* ========================================================================
+       控制臺：暖灰微磨砂浮雕側滑抽屜
+       ======================================================================== */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(36, 40, 38, 0.36);
+      backdrop-filter: blur(4px);
+      display: none;
+      justify-content: flex-end;
+      z-index: 500;
+    }
+
+    .drawer-backdrop.open { display: flex; }
+
+    .drawer-panel {
+      width: min(560px, 100vw);
+      height: 100%;
+      background: var(--clay-bg);
+      color: var(--text-primary);
+      border-left: 1px solid var(--clay-border);
+      padding: 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      box-shadow: -12px 0 32px rgba(36, 40, 38, 0.2);
+    }
+
+    .drawer-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      background: var(--clay-elevated);
+      border: 1px solid var(--clay-border);
+      border-radius: 14px;
+      box-shadow: var(--shadow-btn);
+    }
+
+    .drawer-head h2 {
+      font-size: 1.04rem;
+      font-weight: 700;
+    }
+
+    .icon-close {
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      border: 1px solid var(--clay-border);
+      background: var(--clay-surface);
+      color: var(--text-primary);
+      cursor: pointer;
+      font-size: 0.95rem;
+      box-shadow: var(--shadow-btn);
+    }
+
+    .icon-close:active {
+      box-shadow: var(--shadow-inset);
+    }
+
+    .panel-section {
+      background: var(--clay-elevated);
+      border: 1px solid var(--clay-border);
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .panel-section h3 {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--clay-hairline);
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    @media (max-width: 520px) {
+      .form-row { grid-template-columns: 1fr; }
+    }
+
+    .field-group { display: flex; flex-direction: column; gap: 4px; }
+    .field-group label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .input-box { position: relative; display: flex; align-items: center; }
+
+    .drawer-panel input[type="text"],
+    .drawer-panel input[type="password"],
+    .drawer-panel select {
+      width: 100%;
+      padding: 8px 11px;
+      border: 1px solid var(--clay-border);
+      border-radius: 10px;
+      font-size: 0.86rem;
+      background: var(--clay-inset);
+      color: var(--text-primary);
+      box-shadow: var(--shadow-inset);
+    }
+
+    .eye-toggle {
+      position: absolute;
+      right: 8px;
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    .d-btn {
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--clay-border);
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: var(--shadow-btn);
+      transition: transform 0.12s;
+    }
+
+    .d-btn:active {
+      box-shadow: var(--shadow-inset);
+      transform: scale(0.98);
+    }
+
+    .d-btn-primary {
+      background: var(--clay-elevated);
+      color: var(--accent-blue);
+    }
+
+    .d-btn-danger {
+      background: var(--clay-elevated);
+      color: var(--status-err);
+    }
+
+    .preview-img {
+      width: 100%;
+      max-height: 220px;
+      object-fit: contain;
+      background: var(--clay-inset);
+      border: 1px solid var(--clay-border);
+      border-radius: 10px;
+      box-shadow: var(--shadow-inset);
+    }
+
+    canvas.hist-chart {
+      width: 100%;
+      height: 150px;
+      background: var(--clay-surface);
+      border: 1px solid var(--clay-border);
+      border-radius: 10px;
+      box-shadow: var(--shadow-inset);
+    }
+
+    table.d-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+      background: var(--clay-surface);
+    }
+
+    table.d-table th, table.d-table td {
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--clay-hairline);
+      text-align: left;
+    }
+
+    table.d-table th {
+      background: var(--clay-inset);
+      color: var(--text-secondary);
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 主頁頂部：僅保留標題、狀態與控制臺按鈕 -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <h1 class="topbar-title">10 組即時監控牆</h1>
+      <div class="status-strip tabular-num">
+        <span class="status-dot" id="mainStatusDot"></span>
+        <span id="mainSummaryText">載入中...</span>
+        <span>·</span>
+        <span id="mainUpdatedText">同步準備中</span>
+      </div>
+    </div>
+    <button type="button" class="console-entry-btn" id="openConsoleBtn">控制臺</button>
+  </header>
+
+  <!-- 主頁 10 組卡片：上下分佈（圖片在上、數據在下），初始顯示骨架屏 -->
+  <main class="wall-grid" id="wallGrid"></main>
+
+  <!-- 控制臺側滑面板 -->
+  <aside class="drawer-backdrop" id="consoleDrawer">
+    <div class="drawer-panel">
+      <div class="drawer-head">
+        <h2>監控控制臺</h2>
+        <button type="button" class="icon-close" id="closeConsoleBtn" aria-label="關閉控制臺">✕</button>
+      </div>
+
+      <section class="panel-section">
+        <h3>OneNET 認證與同步設定</h3>
+        <div class="form-row">
+          <div class="field-group">
+            <label for="cfgProductId">產品 ID (product_id)</label>
+            <input type="text" id="cfgProductId" placeholder="輸入 Product ID" autocomplete="off" />
+          </div>
+          <div class="field-group">
+            <label for="cfgAccessKey">產品 AccessKey</label>
+            <div class="input-box">
+              <input type="password" id="cfgAccessKey" placeholder="輸入 AccessKey" autocomplete="off" />
+              <button type="button" class="eye-toggle" id="cfgToggleEye">👁️</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" class="d-btn d-btn-primary" id="cfgSaveRefreshBtn">儲存並刷新全部</button>
+          <button type="button" class="d-btn d-btn-danger" id="cfgClearBtn">清除憑證</button>
+        </div>
+
+        <div class="btn-row" style="margin-top:4px;">
+          <label style="display:flex; align-items:center; gap:6px; font-size:0.84rem; font-weight:600; cursor:pointer;">
+            <input type="checkbox" id="cfgAutoCheck" />
+            定時自動刷新
+          </label>
+          <select id="cfgIntervalSelect" style="width:auto;">
+            <option value="30">30 秒</option>
+            <option value="60" selected>60 秒</option>
+            <option value="120">120 秒</option>
+          </select>
+          <span id="cfgCountdownLabel" class="tabular-num" style="font-size:0.82rem; font-weight:700; color:var(--accent-blue);"></span>
+        </div>
+      </section>
+
+      <section class="panel-section">
+        <h3>鏡頭歷史時間切換</h3>
+        <div class="form-row">
+          <div class="field-group">
+            <label for="camTargetSelect">選擇組別 (camId 1~10)</label>
+            <select id="camTargetSelect"></select>
+          </div>
+          <div class="field-group">
+            <label for="camHistDropdown">歷史時間紀錄</label>
+            <select id="camHistDropdown"></select>
+          </div>
+        </div>
+        <img id="consoleCamPreview" class="preview-img" src="" alt="鏡頭歷史預覽" style="display:none;" />
+        <div id="consoleCamMeta" style="font-size:0.8rem; color:var(--text-secondary);">尚未選擇影像</div>
+      </section>
+
+      <section class="panel-section">
+        <h3>感測器歷史記錄（最近 7 天）</h3>
+        <div class="form-row">
+          <div class="field-group">
+            <label for="histGroupSelect">設備 (group1~group10)</label>
+            <select id="histGroupSelect"></select>
+          </div>
+          <div class="field-group">
+            <label for="histPropSelect">屬性 Identifier</label>
+            <select id="histPropSelect"></select>
+          </div>
+        </div>
+        <div class="btn-row">
+          <select id="histHoursSelect" style="width:auto;">
+            <option value="1">最近 1 小時</option>
+            <option value="6" selected>最近 6 小時</option>
+            <option value="24">最近 24 小時</option>
+            <option value="72">最近 3 天</option>
+            <option value="168">最近 7 天</option>
+          </select>
+          <button type="button" class="d-btn d-btn-primary" id="histQueryBtn">查詢歷史</button>
+        </div>
+        <div id="histStatusMsg" style="font-size:0.8rem; color:var(--text-secondary);"></div>
+        <canvas id="consoleHistChart" class="hist-chart"></canvas>
+        <div style="max-height:190px; overflow-y:auto;">
+          <table class="d-table">
+            <thead>
+              <tr>
+                <th>時間</th>
+                <th>屬性</th>
+                <th>數值</th>
+              </tr>
+            </thead>
+            <tbody id="consoleHistTbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <script src="./onenet-core.js"></script>
+  <script>
+    const DashboardUI = (() => {
+      function init() {
+        const creds = MonitorCore.getCredentials();
+        document.getElementById("cfgProductId").value = creds.productId;
+        document.getElementById("cfgAccessKey").value = creds.accessKey;
+
+        renderMainCardsWithSkeleton();
+        populateConsoleSelectors();
+        bindEvents();
+
+        MonitorCore.registerUI({
+          onGroupUpdate: updateMainCard,
+          onSummaryUpdate: updateSummary,
+          onLastUpdated: updateTimestamp,
+          onRefreshStateChange: updateRefreshStatus,
+          onCountdownTick: updateCountdown
+        });
+
+        MonitorCore.refreshAll();
+      }
+
+      function createTopCamSkeletonHtml() {
+        return `<div class="skeleton-box skel-top-img"></div>`;
+      }
+
+      function createBottomDataSkeletonHtml() {
+        return `<div class="skeleton-box skel-bottom-strip"></div>`;
+      }
+
+      function renderMainCardsWithSkeleton() {
+        const grid = document.getElementById("wallGrid");
+        grid.innerHTML = "";
+
+        for (let i = 1; i <= MonitorCore.CONFIG.TOTAL_GROUPS; i++) {
+          const card = document.createElement("article");
+          card.className = "tactile-card";
+          card.innerHTML = `
+            <div class="card-cam-top" id="camTop-${i}">
+              ${createTopCamSkeletonHtml()}
+            </div>
+            <div class="card-data-bottom" id="dataBottom-${i}">
+              ${createBottomDataSkeletonHtml()}
+            </div>
+          `;
+          grid.appendChild(card);
+        }
+      }
+
+      function populateConsoleSelectors() {
+        const camSel = document.getElementById("camTargetSelect");
+        const histGrpSel = document.getElementById("histGroupSelect");
+        camSel.innerHTML = "";
+        histGrpSel.innerHTML = "";
+
+        for (let i = 1; i <= MonitorCore.CONFIG.TOTAL_GROUPS; i++) {
+          const opt1 = document.createElement("option");
+          opt1.value = String(i);
+          opt1.textContent = `Group ${i} (camId: ${i})`;
+          camSel.appendChild(opt1);
+
+          const opt2 = document.createElement("option");
+          opt2.value = String(i);
+          opt2.textContent = `Group ${i} (group${i})`;
+          histGrpSel.appendChild(opt2);
+        }
+
+        syncConsoleCamHistory(1);
+        syncConsolePropOptions(1);
+      }
+
+      function bindEvents() {
+        const drawer = document.getElementById("consoleDrawer");
+        document.getElementById("openConsoleBtn").addEventListener("click", () => {
+          drawer.classList.add("open");
+          const curCam = Number(document.getElementById("camTargetSelect").value) || 1;
+          syncConsoleCamHistory(curCam);
+        });
+
+        document.getElementById("closeConsoleBtn").addEventListener("click", () => {
+          drawer.classList.remove("open");
+        });
+
+        drawer.addEventListener("click", (e) => {
+          if (e.target === drawer) drawer.classList.remove("open");
+        });
+
+        document.getElementById("cfgToggleEye").addEventListener("click", () => {
+          const inp = document.getElementById("cfgAccessKey");
+          inp.type = inp.type === "password" ? "text" : "password";
+        });
+
+        document.getElementById("cfgSaveRefreshBtn").addEventListener("click", () => {
+          const pid = document.getElementById("cfgProductId").value;
+          const key = document.getElementById("cfgAccessKey").value;
+          MonitorCore.saveCredentials(pid, key);
+          MonitorCore.refreshAll();
+        });
+
+        document.getElementById("cfgClearBtn").addEventListener("click", () => {
+          MonitorCore.clearCredentials();
+          document.getElementById("cfgProductId").value = "";
+          document.getElementById("cfgAccessKey").value = "";
+        });
+
+        const autoChk = document.getElementById("cfgAutoCheck");
+        const intSel = document.getElementById("cfgIntervalSelect");
+        autoChk.addEventListener("change", () => MonitorCore.configureAutoRefresh(autoChk.checked, intSel.value));
+        intSel.addEventListener("change", () => MonitorCore.configureAutoRefresh(autoChk.checked, intSel.value));
+
+        document.getElementById("camTargetSelect").addEventListener("change", (e) => {
+          syncConsoleCamHistory(Number(e.target.value));
+        });
+
+        document.getElementById("camHistDropdown").addEventListener("change", async (e) => {
+          const camId = Number(document.getElementById("camTargetSelect").value);
+          await handleConsoleCamSelect(camId, e.target.value);
+        });
+
+        document.getElementById("histGroupSelect").addEventListener("change", (e) => {
+          syncConsolePropOptions(Number(e.target.value));
+        });
+
+        document.getElementById("histQueryBtn").addEventListener("click", () => {
+          const camId = Number(document.getElementById("histGroupSelect").value);
+          runConsoleHistoryQuery(camId);
+        });
+      }
+
+      function updateMainCard(group) {
+        const id = group.camId;
+        const camTopEl = document.getElementById(`camTop-${id}`);
+        const dataBottomEl = document.getElementById(`dataBottom-${id}`);
+
+        // 上方：最新鏡頭畫面 + 底部組別與時間
+        if (group.camStatus === "loading") {
+          camTopEl.innerHTML = createTopCamSkeletonHtml();
+        } else if (group.camStatus === "ok" && group.latestCam && group.latestCam.message) {
+          const shortTs = formatShortTime(group.latestCam.time);
+          camTopEl.innerHTML = `
+            <img src="${escapeAttr(group.latestCam.message)}" alt="Group ${id}" loading="lazy"
+                 onerror="this.parentElement.innerHTML='<span class=\\'cam-fallback\\'>影像載入失敗</span>'" />
+            <div class="cam-scrim"></div>
+            <div class="cam-caption-bar">
+              <span class="cam-group-name">Group ${id}</span>
+              <span class="cam-meta-time">group${id} · ${escapeHtml(shortTs)}</span>
+            </div>
+          `;
+        } else {
+          camTopEl.innerHTML = `
+            <span class="cam-fallback">${escapeHtml(group.camError || "無畫面")}</span>
+            <div class="cam-caption-bar">
+              <span class="cam-group-name">Group ${id}</span>
+              <span class="cam-meta-time">group${id}</span>
+            </div>
+          `;
+        }
+
+        // 下半部：橫向並列標題列 + 細分隔線 + 數值行
+        if (group.sensorStatus === "loading") {
+          dataBottomEl.innerHTML = createBottomDataSkeletonHtml();
+        } else if (group.sensorStatus === "ok") {
+          dataBottomEl.innerHTML = `
+            <div class="table-like-metrics">
+              ${group.sensors.map(s => {
+                const detailText = (s.value !== undefined && s.value !== null)
+                  ? `${s.value}${s.unit ? " " + s.unit : ""}`
+                  : "--";
+                return `
+                  <div class="metric-col" title="${escapeAttr(s.name)} (${escapeAttr(s.identifier)})">
+                    <div class="metric-title">${escapeHtml(s.name)}</div>
+                    <div class="metric-detail tabular-num">${escapeHtml(String(detailText))}</div>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          `;
+        } else if (group.sensorStatus === "error") {
+          dataBottomEl.innerHTML = `<div class="data-status-note err">${escapeHtml(group.sensorError)}</div>`;
+        } else {
+          dataBottomEl.innerHTML = `<div class="data-status-note">${escapeHtml(group.sensorError || "無數據")}</div>`;
+        }
+
+        if (Number(document.getElementById("camTargetSelect").value) === id) {
+          syncConsoleCamHistory(id);
+        }
+        if (Number(document.getElementById("histGroupSelect").value) === id) {
+          syncConsolePropOptions(id);
+        }
+      }
+
+      function syncConsoleCamHistory(camId) {
+        const group = MonitorCore.getGroupState(camId);
+        const sel = document.getElementById("camHistDropdown");
+        const img = document.getElementById("consoleCamPreview");
+        const meta = document.getElementById("consoleCamMeta");
+
+        sel.innerHTML = "";
+        if (group.latestCam) {
+          const opt = document.createElement("option");
+          opt.value = "latest";
+          opt.textContent = `[最新] ${formatFullTime(group.latestCam.time)} (Row ${group.latestCam.row ?? "-"})`;
+          sel.appendChild(opt);
+        }
+
+        const sorted = [...group.camHistory].sort((a, b) => new Date(b.time) - new Date(a.time));
+        sorted.forEach(item => {
+          const opt = document.createElement("option");
+          opt.value = String(item.row);
+          opt.textContent = `${formatFullTime(item.time)} (Row ${item.row})`;
+          sel.appendChild(opt);
+        });
+
+        if (group.latestCam && group.latestCam.message) {
+          img.style.display = "block";
+          img.src = group.latestCam.message;
+          meta.textContent = `最新時間：${formatFullTime(group.latestCam.time)} (Row ${group.latestCam.row ?? "-"})`;
+        } else {
+          img.style.display = "none";
+          meta.textContent = group.camError || "尚無影像紀錄";
+        }
+      }
+
+      async function handleConsoleCamSelect(camId, val) {
+        const group = MonitorCore.getGroupState(camId);
+        const img = document.getElementById("consoleCamPreview");
+        const meta = document.getElementById("consoleCamMeta");
+
+        if (val === "latest") {
+          if (group.latestCam && group.latestCam.message) {
+            img.style.display = "block";
+            img.src = group.latestCam.message;
+            meta.textContent = `最新時間：${formatFullTime(group.latestCam.time)}`;
+          }
+          return;
+        }
+
+        meta.textContent = `讀取 Row #${val} 中...`;
+        try {
+          const detail = await MonitorCore.fetchCameraLogByRow(camId, Number(val));
+          if (detail.message) {
+            img.style.display = "block";
+            img.src = detail.message;
+            meta.textContent = `歷史 Row #${detail.row} · ${formatFullTime(detail.time)}`;
+          } else {
+            img.style.display = "none";
+            meta.textContent = `Row #${detail.row} 無影像網址`;
+          }
+        } catch (err) {
+          meta.textContent = `查詢失敗：${err.message}`;
+        }
+      }
+
+      function syncConsolePropOptions(camId) {
+        const group = MonitorCore.getGroupState(camId);
+        const sel = document.getElementById("histPropSelect");
+        sel.innerHTML = "";
+
+        if (group.sensors && group.sensors.length > 0) {
+          group.sensors.forEach(s => {
+            const opt = document.createElement("option");
+            opt.value = s.identifier;
+            opt.textContent = `${s.name} (${s.identifier})`;
+            sel.appendChild(opt);
+          });
+        } else {
+          ["temp", "humi", "lux"].forEach(id => {
+            const opt = document.createElement("option");
+            opt.value = id;
+            opt.textContent = id;
+            sel.appendChild(opt);
+          });
+        }
+      }
+
+      async function runConsoleHistoryQuery(camId) {
+        const identifier = document.getElementById("histPropSelect").value;
+        const hours = Number(document.getElementById("histHoursSelect").value);
+        const statusEl = document.getElementById("histStatusMsg");
+        const tbody = document.getElementById("consoleHistTbody");
+
+        statusEl.textContent = "查詢中...";
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="3"><div class="skeleton-box" style="height:24px;"></div></td>
+          </tr>
+        `;
+
+        try {
+          const list = await MonitorCore.fetchPropertyHistory(camId, identifier, hours, 100);
+          statusEl.textContent = `共 ${list.length} 筆紀錄`;
+          if (list.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="3" style="text-align:center; color:#78827c;">無歷史數據</td></tr>`;
+            drawChart([]);
+            return;
+          }
+          tbody.innerHTML = list.map(row => `
+            <tr>
+              <td class="tabular-num">${formatFullTime(row.time)}</td>
+              <td>${escapeHtml(identifier)}</td>
+              <td class="tabular-num"><strong>${escapeHtml(String(row.value))}</strong></td>
+            </tr>
+          `).join("");
+          drawChart([...list].reverse());
+        } catch (err) {
+          statusEl.textContent = `查詢失敗：${err.message}`;
+          tbody.innerHTML = "";
+          drawChart([]);
+        }
+      }
+
+      function drawChart(points) {
+        const canvas = document.getElementById("consoleHistChart");
+        const ctx = canvas.getContext("2d");
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        canvas.width = Math.max(1, rect.width * dpr);
+        canvas.height = Math.max(1, rect.height * dpr);
+        ctx.scale(dpr, dpr);
+
+        const w = rect.width;
+        const h = rect.height;
+        ctx.clearRect(0, 0, w, h);
+
+        const nums = points
+          .map(p => ({ val: parseFloat(p.value) }))
+          .filter(p => !isNaN(p.val));
+
+        if (nums.length < 2) {
+          ctx.fillStyle = "#78827c";
+          ctx.font = "12px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("數值點不足 2 筆", w / 2, h / 2);
+          return;
+        }
+
+        const pad = 22;
+        const vals = nums.map(n => n.val);
+        const min = Math.min(...vals);
+        const max = Math.max(...vals);
+        const span = max - min || 1;
+
+        ctx.fillStyle = "#535c57";
+        ctx.font = "11px sans-serif";
+        ctx.fillText(`Max: ${max}`, pad, pad - 5);
+        ctx.fillText(`Min: ${min}`, pad, h - 5);
+
+        ctx.strokeStyle = "#2f7ae5";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        nums.forEach((pt, idx) => {
+          const x = pad + (idx / (nums.length - 1)) * (w - pad * 2);
+          const y = h - pad - ((pt.val - min) / span) * (h - pad * 2);
+          if (idx === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      }
+
+      function updateSummary(s) {
+        document.getElementById("mainSummaryText").textContent =
+          `影像 ${s.camOk}/${s.total} · 感測器 ${s.sensorOk}/${s.total}`;
+      }
+
+      function updateTimestamp(ts) {
+        document.getElementById("mainUpdatedText").textContent = formatShortTime(ts);
+      }
+
+      function updateRefreshStatus(isRefreshing) {
+        const btn = document.getElementById("cfgSaveRefreshBtn");
+        const dot = document.getElementById("mainStatusDot");
+        btn.disabled = isRefreshing;
+        btn.textContent = isRefreshing ? "同步中..." : "儲存並刷新全部";
+        dot.classList.toggle("syncing", Boolean(isRefreshing));
+      }
+
+      function updateCountdown(sec) {
+        document.getElementById("cfgCountdownLabel").textContent =
+          (sec !== null && sec !== undefined) ? `${sec}s` : "";
+      }
+
+      function formatFullTime(val) {
+        if (!val) return "--";
+        const d = new Date(val);
+        if (isNaN(d.getTime())) return String(val);
+        return d.toLocaleString("zh-HK", {
+          year: "numeric", month: "2-digit", day: "2-digit",
+          hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false
+        });
+      }
+
+      function formatShortTime(val) {
+        if (!val) return "";
+        const d = new Date(val);
+        if (isNaN(d.getTime())) return "";
+        return d.toLocaleTimeString("zh-HK", {
+          hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false
+        });
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function escapeAttr(str) {
+        return escapeHtml(str);
+      }
+
+      document.addEventListener("DOMContentLoaded", init);
+      return {};
+    })();
+  </script>
+</body>
+</html>
